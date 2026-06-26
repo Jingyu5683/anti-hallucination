@@ -1,0 +1,93 @@
+# 领域配置模板（domain-config.yaml）
+# 由工作簿 Step 5 自动生成，或由用户手动填写
+# 本文件可由 checker.py 读取，对 AI 输出进行自动合规检查
+
+# ========== 基本信息 ==========
+domain:
+  name: ""                     # 领域名称，如"中国税法（个人所得税）"
+  version: "1.0"              # 本配置文件版本
+  created: ""                  # 创建日期，格式 YYYY-MM-DD
+  author: ""                   # 填写人/团队
+
+# ========== 风险等级 ==========
+# 由工作簿 Step 1.2 自动判定，可选值：high / medium / low
+risk_level: ""                 # high | medium | low
+
+# ========== 来源分级定义 ==========
+# P0/P1/P2 的具体来源，由工作簿 Step 2.1 填写
+sources:
+  P0:                           # 一手权威
+    - ""
+  P1:                           # 权威解读
+    - ""
+  P2:                           # 公开信息
+    - ""
+
+# ========== 五条红线执行策略 ==========
+# 值对应 strategy.yaml 中的策略 ID
+# 由工作簿 Step 3 自动填入
+red_line_strategies:
+  RL-TIME: ""                  # 时效红线，值如：S-TIME-1 / S-TIME-2 / S-TIME-3
+  RL-SINGLE: ""                # 单源红线，值如：S-SINGLE-1 / S-SINGLE-2 / S-SINGLE-3
+  RL-FABRICATE: ""            # 编造红线，值如：S-FAB-1 / S-FAB-2 / S-FAB-3
+  RL-EXTRAPOLATE: ""          # 引申红线，值如：S-EXT-1 / S-EXT-2 / S-EXT-3
+  RL-MISMATCH: ""             # 边界错配红线，值如：S-MIS-1 / S-MIS-2 / S-MIS-3
+
+# ========== 输出模板选择 ==========
+# 由工作簿 Step 4.1 填入
+output:
+  template: ""                # 模板组合，如："模板1+强制免责" / "模板2+专业标注" / "模板3"
+  audience: ""                # 受众类型：大众消费者 / 企业用户 / 专业人士
+  disclaimer_must: ""         # 必须附加的免责声明文本
+  disclaimer_optional: ""    # 可选附加说明
+
+# ========== 领域特殊规则 ==========
+# 由工作簿 Step 4.2 填写，checker.py 会检查这些规则是否被遵守
+special_rules:
+  - id: ""
+    name: ""
+    trigger: ""               # 触发条件描述
+    action: ""               # 执行动作描述
+    check: ""                 # checker.py 使用的检查逻辑描述（可选）
+
+# ========== 豁免场景 ==========
+# 由工作簿 Step 4.3 填写
+exemptions:
+  - scenario: ""             # 豁免场景描述
+    exempt_what: ""          # 豁免的具体内容
+    must_label: ""           # 必须标注的内容
+
+# ========== 不确定性等级行为覆盖（可选） ==========
+# 如不填写，使用 principle.yaml 中的默认行为
+# 填写格式：U1/U2/U3/U4 对应的具体执行动作
+uncertainty_override:
+  U1: ""
+  U2: ""
+  U3: ""
+  U4: ""
+
+# ========== checker.py 配置 ==========
+# checker.py 读取以下配置项进行输出合规检查
+validation:
+  check_source_label: true    # 是否检查输出中标注了来源
+  check_disclaimer: true      # 是否检查输出中包含免责声明
+  check_timeliness: true     # 是否检查时效标注
+  check_dimension_match: true # 是否检查引用信息的四维（主体/时间/场景/业务）一致性
+  min_sources: 2             # 核心结论最少来源数（对应单源红线）
+  forbidden_phrases:          # 禁止出现的编造性表述（checker 使用）
+    - "根据我的知识"
+    - "通常来说"
+    - "一般来说"
+  mismatch_warning_phrases:   # checker 检测维度不匹配风险时使用的触发关键词
+    - "也适用于"
+    - "同样适用"
+    - "参照执行"
+    - "可以类推"
+  required_phrases:           # 必须出现的表述（根据领域填写）
+    - ""
+
+# ========== 元数据 ==========
+meta:
+  generated_by: ""            # 生成方式："domain-workbook-lite" / "domain-workbook" / "manual"
+  generated_at: ""           # 生成时间
+  notes: ""                  # 备注

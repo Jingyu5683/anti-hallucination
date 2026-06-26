@@ -1,0 +1,312 @@
+# JSON Schema for domain-config.yaml
+# 用于验证领域配置文件格式是否正确
+# 使用方法: 使用 Python jsonschema 库或在线工具验证
+
+$schema: "https://json-schema.org/draft/2020-12/schema"
+title: "Anti-Hallucination Domain Config Schema"
+description: "验证 domain-config.yaml 的格式和内容"
+type: object
+required:
+  - domain
+  - risk_level
+  - red_line_strategies
+
+properties:
+  # ========== 基本信息 ==========
+  domain:
+    type: object
+    required:
+      - name
+      - version
+    properties:
+      name:
+        type: string
+        minLength: 1
+        description: "领域名称，不能为空"
+        examples:
+          - "中国税法（个人所得税）"
+          - "医疗诊断辅助"
+      version:
+        type: string
+        pattern: "^\\d+\\.\\d+$"
+        description: "版本号，格式 X.Y"
+        examples:
+          - "1.0"
+          - "2.1"
+      created:
+        type: string
+        pattern: "^\\d{4}-\\d{2}-\\d{2}$"
+        description: "创建日期，格式 YYYY-MM-DD"
+        examples:
+          - "2024-01-15"
+      author:
+        type: string
+        description: "填写人/团队名称"
+
+  # ========== 风险等级 ==========
+  risk_level:
+    type: string
+    enum:
+      - high
+      - medium
+      - low
+    description: "领域风险等级，由工作簿 Step 1.2 判定"
+    examples:
+      - high
+      - medium
+      - low
+
+  # ========== 来源分级定义 ==========
+  sources:
+    type: object
+    required:
+      - P0
+      - P1
+      - P2
+    properties:
+      P0:
+        type: array
+        items:
+          type: string
+        description: "一手权威来源列表"
+        examples:
+          - "国家税务总局官网"
+          - "财政部官网"
+      P1:
+        type: array
+        items:
+          type: string
+        description: "权威解读来源列表"
+        examples:
+          - "国家税务总局解读文件"
+          - "官方微信公众号"
+      P2:
+        type: array
+        items:
+          type: string
+        description: "公开信息来源列表"
+        examples:
+          - "主流媒体报道"
+          - "行业分析报告"
+
+  # ========== 五条红线执行策略 ==========
+  red_line_strategies:
+    type: object
+    required:
+      - RL-TIME
+      - RL-SINGLE
+      - RL-FABRICATE
+      - RL-EXTRAPOLATE
+      - RL-MISMATCH
+    properties:
+      RL-TIME:
+        type: string
+        pattern: "^S-TIME-\\d+$"
+        description: "时效红线策略ID，格式 S-TIME-N"
+        examples:
+          - "S-TIME-1"
+          - "S-TIME-2"
+      RL-SINGLE:
+        type: string
+        pattern: "^S-SINGLE-\\d+$"
+        description: "单源红线策略ID，格式 S-SINGLE-N"
+        examples:
+          - "S-SINGLE-1"
+          - "S-SINGLE-2"
+      RL-FABRICATE:
+        type: string
+        pattern: "^S-FAB-\\d+$"
+        description: "编造红线策略ID，格式 S-FAB-N"
+        examples:
+          - "S-FAB-1"
+          - "S-FAB-2"
+      RL-EXTRAPOLATE:
+        type: string
+        pattern: "^S-EXT-\\d+$"
+        description: "引申红线策略ID，格式 S-EXT-N"
+        examples:
+          - "S-EXT-1"
+          - "S-EXT-2"
+      RL-MISMATCH:
+        type: string
+        pattern: "^S-MIS-\\d+$"
+        description: "边界错配红线策略ID，格式 S-MIS-N"
+        examples:
+          - "S-MIS-1"
+          - "S-MIS-2"
+          - "S-MIS-3"
+    description: "策略ID的有效性需要在 validator.py 中动态检查（读取 strategy.yaml）"
+
+  # ========== 输出模板选择 ==========
+  output:
+    type: object
+    required:
+      - template
+      - audience
+    properties:
+      template:
+        type: string
+        description: "输出模板组合"
+        examples:
+          - "模板1+强制免责"
+          - "模板2+专业标注"
+          - "模板3"
+      audience:
+        type: string
+        enum:
+          - 大众消费者
+          - 企业用户
+          - 专业人士
+        description: "受众类型"
+      disclaimer_must:
+        type: string
+        description: "必须附加的免责声明文本"
+      disclaimer_optional:
+        type: string
+        description: "可选附加说明"
+
+  # ========== 领域特殊规则 ==========
+  special_rules:
+    type: array
+    items:
+      type: object
+      required:
+        - id
+        - name
+        - trigger
+        - action
+      properties:
+        id:
+          type: string
+          description: "规则ID"
+        name:
+          type: string
+          description: "规则名称"
+        trigger:
+          type: string
+          description: "触发条件描述"
+        action:
+          type: string
+          description: "执行动作描述"
+        check:
+          type: string
+          description: "checker.py 使用的检查逻辑描述（可选）"
+    description: "领域特殊规则列表，checker.py 会检查这些规则是否被遵守"
+
+  # ========== 豁免场景 ==========
+  exemptions:
+    type: array
+    items:
+      type: object
+      required:
+        - scenario
+        - exempt_what
+        - must_label
+      properties:
+        scenario:
+          type: string
+          description: "豁免场景描述"
+        exempt_what:
+          type: string
+          description: "豁免的具体内容"
+        must_label:
+          type: string
+          description: "必须标注的内容"
+    description: "豁免场景列表"
+
+  # ========== 不确定性等级行为覆盖 ==========
+  uncertainty_override:
+    type: object
+    properties:
+      U1:
+        type: string
+        description: "U1（无依据）的覆盖行为"
+      U2:
+        type: string
+        description: "U2（有争议）的覆盖行为"
+      U3:
+        type: string
+        description: "U3（部分适用）的覆盖行为"
+      U4:
+        type: string
+        description: "U4（需专业判定）的覆盖行为"
+    description: "覆盖 principle.yaml 中的默认不确定性行为"
+
+  # ========== checker.py 配置 ==========
+  validation:
+    type: object
+    properties:
+      check_source_label:
+        type: boolean
+        default: true
+        description: "是否检查输出中标注了来源"
+      check_disclaimer:
+        type: boolean
+        default: true
+        description: "是否检查输出中包含免责声明"
+      check_timeliness:
+        type: boolean
+        default: true
+        description: "是否检查时效标注"
+      check_dimension_match:
+        type: boolean
+        default: true
+        description: "是否检查引用信息的四维（主体/时间/场景/业务）一致性"
+      min_sources:
+        type: integer
+        minimum: 1
+        default: 2
+        description: "核心结论最少来源数（对应单源红线）"
+      forbidden_phrases:
+        type: array
+        items:
+          type: string
+        description: "禁止出现的编造性表述列表"
+        examples:
+          - "根据我的知识"
+          - "通常来说"
+      required_phrases:
+        type: array
+        items:
+          type: string
+        description: "必须出现的表述列表（根据领域填写）"
+      mismatch_warning_phrases:
+        type: array
+        items:
+          type: string
+        description: "维度不匹配风险触发关键词列表（checker.py 检测边界错配时使用）"
+        examples:
+          - "也适用于"
+          - "同样适用"
+          - "参照执行"
+    description: "checker.py 读取以下配置项进行输出合规检查"
+
+  # ========== 元数据 ==========
+  meta:
+    type: object
+    properties:
+      generated_by:
+        type: string
+        enum:
+          - domain-workbook-lite
+          - domain-workbook
+          - manual
+        description: "生成方式"
+      generated_at:
+        type: string
+        pattern: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$"
+        description: "生成时间，格式 YYYY-MM-DDTHH:MM:SS"
+      notes:
+        type: string
+        description: "备注信息"
+
+additionalProperties: false
+
+# ========== 自定义验证规则 ==========
+# 注意：以下规则无法用 JSON Schema 表达，需要在 validator.py 中实现
+#
+# 1. 策略ID有效性：red_line_strategies 中的ID必须存在于 strategy.yaml 中
+# 2. 策略风险匹配：高风险领域（risk_level=high）不能使用太宽松的策略
+#    例如：high 不能用 S-TIME-3, S-SINGLE-3, S-FAB-3, S-EXT-3, S-MIS-3
+# 3. 来源非空检查：如果 risk_level=high，sources.P0 不能为空
+# 4. 输出模板一致性：output.template 中的模板名称必须在 SKILL.md 中有定义

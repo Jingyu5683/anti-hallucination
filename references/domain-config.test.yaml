@@ -1,0 +1,91 @@
+# 测试用领域配置 - 中国税法（个人所得税）
+# 用于测试 domain-config-validator.py
+
+# ========== 基本信息 ==========
+domain:
+  name: "中国税法（个人所得税）"
+  version: "1.0"
+  created: "2024-06-08"
+  author: "Test User"
+
+# ========== 风险等级 ==========
+risk_level: "high"
+
+# ========== 来源分级定义 ==========
+sources:
+  P0:  # 一手权威
+    - "国家税务总局官网 (www.chinatax.gov.cn)"
+    - "《个人所得税法》"
+    - "《个人所得税法实施条例》"
+  P1:  # 权威解读
+    - "国家税务总局解读文件"
+    - "国家税务总局微信公众号"
+    - "税务总局公开答复"
+  P2:  # 公开信息
+    - "新华社报道"
+    - "人民日报报道"
+    - "税务师协会文章"
+
+# ========== 五条红线执行策略 ==========
+red_line_strategies:
+  RL-TIME: "S-TIME-1"        # 回答+强制时效标注
+  RL-SINGLE: "S-SINGLE-1"     # 拒绝输出
+  RL-FABRICATE: "S-FAB-1"    # 无依据时拦截
+  RL-EXTRAPOLATE: "S-EXT-1"  # 标注边界+输出
+  RL-MISMATCH: "S-MIS-1"     # 严格隔离，禁止拼接
+
+# ========== 输出模板选择 ==========
+output:
+  template: "模板1+强制免责"
+  audience: "大众消费者"
+  disclaimer_must: "以上内容仅供参考，不构成专业税务建议，请以官方最新政策为准。"
+  disclaimer_optional: "如有疑问，建议咨询专业税务顾问。"
+
+# ========== 领域特殊规则 ==========
+special_rules:
+  - id: "RULE-001"
+    name: "子女教育扣除标准"
+    trigger: "用户询问子女教育专项附加扣除标准"
+    action: "输出当前有效标准（每月2000元），并标注生效日期（2023年1月1日）"
+    check: "输出中必须出现'每月2000元'和'2023年1月1日'"
+
+  - id: "RULE-002"
+    name: "年终奖计税方式"
+    trigger: "用户询问年终奖如何计税"
+    action: "说明2027年前可以选择单独计税或并入综合所得，并说明如何选择"
+    check: "输出中必须出现'单独计税'和'并入综合所得'两个选项"
+
+# ========== 豁免场景 ==========
+exemptions:
+  - scenario: "用户明确说明'仅供参考'"
+    exempt_what: "可以省略部分来源标注"
+    must_label: "仍需标注核心数据的来源"
+
+# ========== 不确定性等级行为覆盖 ==========
+# 本例不使用覆盖，使用默认行为
+
+# ========== checker.py 配置 ==========
+validation:
+  check_source_label: true
+  check_disclaimer: true
+  check_timeliness: true
+  check_dimension_match: true
+  min_sources: 2
+  forbidden_phrases:
+    - "根据我的知识"
+    - "通常来说"
+    - "一般来说"
+    - "应该是"
+  required_phrases:
+    - "仅供参考"
+    - "以官方最新政策为准"
+  mismatch_warning_phrases:
+    - "也适用于"
+    - "同样适用"
+    - "参照执行"
+
+# ========== 元数据 ==========
+meta:
+  generated_by: "manual"
+  generated_at: "2024-06-08T15:30:00"
+  notes: "测试配置，用于验证 validator.py 是否正常工作"

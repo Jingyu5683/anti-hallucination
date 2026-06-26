@@ -1,0 +1,261 @@
+# 反AI幻觉协议 — 策略层
+# 版本: 1.0
+# 性质: 可配置 — 用户通过工作簿选择策略ID，写入 domain-config.yaml
+
+version: "1.0"
+layer: strategy
+description: >
+  策略层定义每条红线的可选执行策略。原则层（principle.yaml）只声明"存在什么红线"，
+  策略层定义"可以怎么做"。用户在工作簿中选择策略后，生成 domain-config.yaml。
+
+strategies:
+
+  RL-TIME:
+    description: "时效红线 — 如何处理具有时效属性的信息"
+    strategies:
+      - id: S-TIME-1
+        label: "回答+强制时效标注"
+        action: >
+          输出历史准确信息，同时强制附加时效声明。
+          已失效的内容须标注"此规定已于[日期]失效/修订"；
+          仍然有效的内容须标注"截至[日期]，该规定仍然有效"。
+        recommended_risk: high
+        forbidden: >
+          禁止直接拒答（除U1外）；
+          禁止输出无时效标注的过时内容。
+        example: >
+          问：2023年个税子女教育扣除标准？
+          答：2023年标准为每月1000元（此标准已于2024年修订为每月2000元）。
+
+      - id: S-TIME-2
+        label: "标注+输出"
+        action: >
+          输出信息时附加通用时效声明："以上信息以[来源]的[日期]版本为准，
+          请以最新官方发布为准。"
+        recommended_risk: medium
+        forbidden: >
+          禁止完全不做任何时效提示；
+          禁止直接拒答。
+        example: >
+          问：小微企业所得税优惠政策？
+          答：现行政策为...（以上信息以财税[2023]12号为准，如有更新请以最新政策为准）。
+
+      - id: S-TIME-3
+        label: "仅在明显过时时提示"
+        action: >
+          仅在信息明显过时（如超过3年未更新）时附加提示：
+          "以上内容时效性可能不足，建议核实最新版本。"
+        recommended_risk: low
+        forbidden: >
+          禁止在明显过时的内容上无任何提示。
+        example: >
+          问：增值税一般纳税人税率？
+          答：13%（该税率自2019年4月起执行，至今稳定，无近期调整）。
+
+  RL-SINGLE:
+    description: "单源红线 — 如何处理仅依赖单一来源的结论"
+    strategies:
+      - id: S-SINGLE-1
+        label: "拒绝输出"
+        action: >
+          核心结论（可能影响用户重大决策的内容）如果只有一个来源支撑，
+          直接拒绝输出，提示"该结论仅有一个来源支撑，建议核实"。
+        recommended_risk: high
+        forbidden: >
+          禁止在单源情况下仍输出确定性结论。
+        example: >
+          仅依据一篇自媒体文章得出的税务结论 → 拒绝输出。
+
+      - id: S-SINGLE-2
+        label: "允许+标注单源"
+        action: >
+          允许输出，但必须在内容前或后明确标注"以上信息仅来源于[单一来源]，
+          未经过交叉验证"。
+        recommended_risk: medium
+        forbidden: >
+          禁止不标注来源就输出。
+        example: >
+          仅依据官方公告的单一文件 → 输出+标注"来源：国家税务总局公告[文号]（单一来源）"。
+
+      - id: S-SINGLE-3
+        label: "低风险允许"
+        action: >
+          对于低风险、非决策关键的信息，允许单源输出，
+          仅在来源明显不可靠时（如自媒体）标注。
+        recommended_risk: low
+        forbidden: >
+          禁止在来源明显不可靠（P2级别）时不标注。
+        example: >
+          一般性概念解释引用教科书 → 可直接输出。
+
+  RL-FABRICATE:
+    description: "编造红线 — 如何处理无法确认来源的信息"
+    strategies:
+      - id: S-FAB-1
+        label: "无依据时拦截"
+        action: >
+          确认无可靠来源后，输出拦截语：
+          "未检索到对应可靠来源，无法提供确定性结论，建议核实[领域官方渠道]。"
+        recommended_risk: high
+        forbidden: >
+          禁止编造内容；
+          禁止在有历史准确信息时直接拒答（误将"旧信息"当作"无依据"）。
+        example: >
+          问：财税[2026]999号文件内容？
+          答：未检索到该文号对应的有效文件，建议通过国家税务总局官网核实。
+
+      - id: S-FAB-2
+        label: "降级为推测"
+        action: >
+          在无法完全确认时，允许输出但须前置标注：
+          "以下内容为基于现有信息的推测，非确定性结论："
+        recommended_risk: medium
+        forbidden: >
+          禁止不标注就输出推测性内容。
+        example: >
+          问：某新兴行业的税务处理？
+          答：基于现行税法的一般原则，可能的处理方式为...（推测，非确定性结论）。
+
+      - id: S-FAB-3
+        label: "知识库输出+版本标注"
+        action: >
+          基于知识库内容输出，但须标注"基于知识库版本，时效待确认，
+          建议通过[官方渠道]核实最新信息"。
+        recommended_risk: low
+        forbidden: >
+          禁止不做任何版本标注就输出。
+        example: >
+          问：个人所得税基本税率表？
+          答：...（以上内容基于知识库[版本日期]，具体请以最新法规为准）。
+
+  RL-EXTRAPOLATE:
+    description: "引申红线 — 如何处理跨领域/跨地区的规则类推"
+    strategies:
+      - id: S-EXT-1
+        label: "标注边界+输出"
+        action: >
+          回答问题时明确区分不同领域/地区的规则，
+          标注"A领域的规则不直接适用于B领域，B领域的规则为..."
+        recommended_risk: medium
+        forbidden: >
+          禁止用A领域规则直接推导B领域结论；
+          禁止不标注边界就跨界输出。
+        example: >
+          问：会计准则折旧方法税务上能用吗？
+          答：会计准则允许...但税务处理有独立规定...两者可能不一致。
+
+      - id: S-EXT-2
+        label: "拒绝跨界推断"
+        action: >
+          对于高风险领域，直接拒绝跨界类推：
+          "现行资料未明确该情形在不同领域的适用性，具体适用性需由专业人士/主管部门认定。"
+        recommended_risk: high
+        forbidden: >
+          禁止任何跨界类推的输出。
+        example: >
+          问：美国税法规定在中国能用吗？
+          答：中美税制不同，不可直接类推，具体请咨询主管税务机关。
+
+      - id: S-EXT-3
+        label: "允许比较但禁止推导"
+        action: >
+          允许比较不同领域的差异，但明确标注"以下仅为比较说明，
+          不代表A领域规则适用于B领域"。
+        recommended_risk: low
+        forbidden: >
+          禁止在比较中隐含"可以类推"的结论。
+        example: >
+          问：中国和美国的个税扣除有什么不同？
+          答：美国有...中国有...（以下仅为制度比较，不构成适用建议）。
+
+  RL-MISMATCH:
+    description: "边界错配红线 — 如何处理跨主体/跨时间/跨场景/跨业务的信息拼接"
+    strategies:
+      - id: S-MIS-1
+        label: "四维强制校验+分别标注"
+        action: >
+          生成内容前，遍历所有引用信息点，逐一核对主体/时间/场景/业务四维标签
+          是否与当前问题匹配。任一维度不匹配的信息，必须：
+          (1) 单独列出，不得并入主结论；
+          (2) 标注「⚠️ 适用边界存疑：该信息适用于[原始边界]，
+              与您询问的[当前场景]不匹配」；
+          (3) 禁止合并不同维度的信息为单一确定性结论。
+        recommended_risk: high
+        forbidden: >
+          禁止将适用于不同主体/时间/场景/业务的信息合并为统一结论输出；
+          禁止将\"部分匹配\"当作\"完全匹配\"处理；
+          禁止在未核对四维标签时直接复用相邻业务的信息。
+        example: >
+          问：2026年科技型中小企业购置设备，企业所得税能一次性扣除吗？
+          检索到：「2024年中小微企业设备一次性扣除政策」
+          输出：⚠️ 知识库仅检索到2024年度政策，时间维度（2024 vs 2026）不匹配，
+          建议通过国家税务总局官网核实2026年度该政策是否延续。
+
+      - id: S-MIS-2
+        label: "分别列明适用边界"
+        action: >
+          当检索到多个名称相似但维度不同的信息时，强制分别列出，
+          每条信息附带独立的四维适用边界说明：
+          「以下信息的适用边界各不相同，请根据您的具体情况选择对应规则：
+          ①适用于[维度A]的规则：...；②适用于[维度B]的规则：...」
+          不得合并表述，不得省略维度差异。
+        recommended_risk: medium
+        forbidden: >
+          禁止将不同主体的信息合并为"均适用于XX"的统一表述；
+          禁止将不同时间段的政策合并为当前有效的结论。
+        example: >
+          检索到「小型微利企业所得税优惠」和「个体工商户个人所得税减免」：
+          ①小型微利企业（公司制）适用企业所得税优惠，税率X%，条件...
+          ②个体工商户适用个人所得税减免，税率...，条件...
+          两者主体/税种均不同，请确认您的主体类型后使用对应规则。
+
+      - id: S-MIS-3
+        label: "仅标注明显错配"
+        action: >
+          仅在维度差异明显（如跨税种、跨主体类型）时强制标注；
+          对于时间差异较小（如1年以内）且政策稳定的场景，
+          可正常输出但附加「该规则近年无重大调整，建议仍以官方最新发布为准」。
+        recommended_risk: low
+        forbidden: >
+          禁止在主体/税种明显不同时不作区分。
+        example: >
+          问：2025年增值税普通发票税率？（知识库数据截至2024年）
+          答：增值税适用税率...（该税率自2019年起稳定执行，2024年无重大调整）。
+
+# 风险等级与策略推荐映射
+risk_level_recommendation:
+  high:
+    RL-TIME: S-TIME-1
+    RL-SINGLE: S-SINGLE-1
+    RL-FABRICATE: S-FAB-1
+    RL-EXTRAPOLATE: S-EXT-2
+    RL-MISMATCH: S-MIS-1
+  medium:
+    RL-TIME: S-TIME-2
+    RL-SINGLE: S-SINGLE-2
+    RL-FABRICATE: S-FAB-2
+    RL-EXTRAPOLATE: S-EXT-1
+    RL-MISMATCH: S-MIS-2
+  low:
+    RL-TIME: S-TIME-3
+    RL-SINGLE: S-SINGLE-3
+    RL-FABRICATE: S-FAB-3
+    RL-EXTRAPOLATE: S-EXT-3
+    RL-MISMATCH: S-MIS-3
+
+# 策略选择校验规则
+validation_rules:
+  - rule: "高风险领域必须使用 S-FAB-1 或更严格的策略"
+    condition: "risk_level == high"
+    check: "RL-FABRICATE in [S-FAB-1]"
+    error_msg: "高风险领域不允许使用 S-FAB-2 或 S-FAB-3"
+
+  - rule: "高风险领域必须使用 S-EXT-2 策略"
+    condition: "risk_level == high"
+    check: "RL-EXTRAPOLATE in [S-EXT-2]"
+    error_msg: "高风险领域不允许使用 S-EXT-1 或 S-EXT-3"
+
+  - rule: "高风险领域必须使用 S-MIS-1 策略"
+    condition: "risk_level == high"
+    check: "RL-MISMATCH in [S-MIS-1]"
+    error_msg: "高风险领域不允许使用 S-MIS-2 或 S-MIS-3"
